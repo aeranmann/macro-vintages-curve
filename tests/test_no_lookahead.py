@@ -1,5 +1,6 @@
 import pandas as pd
 from macro_vintages_curve.vintages import load_vintages, get_snapshot
+from macro_vintages_curve.signals import extract_releases
 
 def test_blocks_future_revision():
     df = pd.DataFrame({
@@ -18,3 +19,14 @@ def test_real_data_has_no_future_leaks():
     snap = get_snapshot(df, "2015-06-05")
     assert len(snap) > 0
     assert (snap["realtime_start"] <= pd.Timestamp("2015-06-05")).all()
+
+def test_rolling_std_has_no_lookahead_bias():
+    df_orig = load_vintages("PAYEMS")
+    events_orig = extract_releases(df_orig, "PAYEMS")
+    df_tampered = df_orig.copy()
+    df_tampered.loc[df_tampered["realtime_start"] >= pd.Timestamp("2024-01-01"), "value"] = 99999.0
+    events_tampered = extract_releases(df_tampered, "PAYEMS")
+    past_orig = events_orig[events_orig["release_date"] < pd.Timestamp("2024-01-01")]
+    past_tampered = events_tampered[events_tampered["release_date"] < pd.Timestamp("2024-01-01")]
+    pd.testing.assert_series_equal(past_orig["rev_vol_t"], past_tampered["rev_vol_t"])
+    
