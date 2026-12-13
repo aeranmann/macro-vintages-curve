@@ -1,6 +1,6 @@
 Point-in-Time Macro Revisions & the US Treasury Curve (v1.0)
 
-An empirical event study testing whether US macro releases -- and trailing revision dispersion -- predict (t + 1) post-print drift in US Treasury Futures (ZT, ZF, ZN, ZB) and DV01-weighted 2s10s, after stripping out revision look-ahead bias.
+An empirical event study testing whether US macro releases -- and trailing revision dispersion -- predict t+1 post-print drift in US Treasury Futures (ZT, ZF, ZN, ZB) and DV01-weighted 2s10s, after stripping out revision look-ahead bias.
 
 Treasury curve: Just a curve of T, time to maturity of the bond/ time until govt pays you back against the yield (annual interest rate) the govt pays for each maturity. Usually, higher T means higher yield hence we get a slope upwards from left to right. 
 
@@ -34,10 +34,23 @@ Good economic news -> bond prices go down (strong jobs/inflation -> interest rat
 - The contract problem: Every 3 months (March, June, Sept, Dec), an old futures contract expires and traders switch to the next one. On the same day, 2 contracts trade at different prices. If we just glue them together, the price jump looks like fake profit or loss.
 - How build_continuous_returns() fixes it:
     - Firstly, it calculates each individual contract's daily return against its own yesterday close, so switching contracts can never create a fake price jump.
-    - Secondly, to pick which contract to hold on day t, it looks at which contract had the highest trading volume yesterday (t - 1), avoiding lookahead bias.
+    - Secondly, to pick which contract to hold on day t, it looks at which contract had the highest trading volume yesterday t-1, avoiding lookahead bias.
 - What is hedge ratio and 2s10s? (build_curve_panel()):
     - A 10-year bond (ZN) moves roughly 3x to 5x more in price than a 2-year bond (ZT) when interest rates budge.
     - Using the last 60 days of volatility (shifted by 1 day so there is no look-ahead),                        hedge_ratio = vol_zn / vol_zt scales ZT up so it carries same risk as ZN. 
     - 2s10s = (hedge_ratio * ZT_return) - ZN_return, measures whether short-term bonds and long-term bonds move apart from each other (a curve steepener), rather than moving up and down together.
 - If bond price falls, its yield rises; if a bond price rises, its yield falls!
 - We need hedge ratio because for example lets say we think a surprise jobs report is going to steepen the curve (so 2-year bond prices go up relative to 10-year bond prices). So lets say we buy 1 contract of ZT and sell 1 contract of ZN. Now on 2026-12-04, returns moved: +0.1614% for ZT; +0.5339% for ZN. So our PnL would be           0.1614 - 0.5339 = -0.2725%. This means we would lose money! This is because ZN was 3.23x more sensitive to interest rates than ZT. So by multiplying ZT's return by hedge_ratio = 3.23, we buy 3.23 units of ZT for every 1 unit of ZN we sell. this makes our PnL almost 0, so we are neutral there so if both bonds rise or fall together in parallel we are hedged and no longer have that risk at that time. We ONLY make or lose money if ZT and ZN move differently from each other -- giving us a pure bet on the shape of the curve (2s10s).
+
+- We verified with test_rolls.py that switching contracts creates 0.0 fake return and future prices never leak into past hedge ratios.
+
+5. Lining up news with Post-Print Bond returns (study.py)
+- We used Z-scores because Jobs (PAYEMS) are measured in 1000s while Inflation (CPIAUCSL) is a percentage. So converting each number into a rolling Z-score (using strictly past releases up to t-1) puts all 3 reports on the same "how surprising was today?" scale.
+- We start at t+1 because on release morning (t), prices jump in milliseconds before a human or daily-close model can trade. build_event_dataset() lines up each release day t with bond returns starting at t+1 (the next trading day) through t+5, testing whether markets keep drifting AFTER the initial dust settles.
+
+6. To do:
+- Run Newey–West regressions (run_event_regressions) to test our 3 pre-committed predictions in PREDICTIONS.md:
+    - does print_z predict t+1,...,t+5 bond drift?
+    - does rev_z (prior month revision) predict t+1,...,t+5 bond drift?
+    - does high rev_vol_t (messy recent revisions) weaken the market's reaction to print_z?
+- Compare our leak-free results against a "cheated" run using today's final revised data, and run placebo, outlier, bootstrap, and trading-cost audits.
