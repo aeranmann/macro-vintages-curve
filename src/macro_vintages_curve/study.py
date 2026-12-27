@@ -116,12 +116,12 @@ def run_cost_audit(cost_1x_bps: float = 1.5) -> pd.DataFrame:
             "win_rate_pct": win_rate * 100.0
         })
 
-        res_df = pd.DataFrame(summary)
-        res_df.attrs["dates"] = df["release_date"]
-        res_df.attrs["cum_gross"] = (1.0 + gross).cumprod() - 1.0
-        res_df.attrs["cum_1x"] = (1.0 + net_1x).cumprod() - 1.0
-        res_df.attrs["cum_2x"] = (1.0 + net_2x).cumprod() - 1.0
-        return res_df
+    res_df = pd.DataFrame(summary)
+    res_df.attrs["dates"] = df["release_date"]
+    res_df.attrs["cum_gross"] = (1.0 + gross).cumprod() - 1.0
+    res_df.attrs["cum_1x"] = (1.0 + net_1x).cumprod() - 1.0
+    res_df.attrs["cum_2x"] = (1.0 + net_2x).cumprod() - 1.0
+    return res_df
 
     
 
